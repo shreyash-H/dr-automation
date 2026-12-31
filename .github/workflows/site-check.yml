@@ -1,0 +1,25 @@
+name: Website health check
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check sites
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail=""
+          for url in "https://aikyam-020.vercel.app"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$url" || echo 000)
+            echo "$url -> $code"
+            if [ "$code" != "200" ]; then fail="$fail $url($code)"; fi
+          done
+          if [ -n "$fail" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Website down:$fail" --body "Daily health check failed for:$fail on $(date -u). Please check Vercel deployment."
+            exit 1
+          fi
